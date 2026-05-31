@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+    <title>iBox · 实时成交查询 (RUN科技)</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <style>
+        :root{--primary:#000;--secondary:#333;--accent:#666;--light:#f8f8f8;--dark:#212121;--gray:#666;--card-bg:#fff;--card-border:#e0e0e0;--input-bg:#fff;--table-header:#f0f0f0;--table-row:#fff;--hover-bg:#f5f5f5;--shadow:0 2px 8px rgba(0,0,0,.1)}*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;-webkit-tap-highlight-color:transparent}body{line-height:1.6;color:var(--dark);background:var(--light);padding:15px;font-size:14px;min-height:100vh}.container{max-width:100%;margin:0 auto}.access-section,.search-section,.run-section,.card{background:var(--card-bg);border-radius:12px;box-shadow:var(--shadow);padding:20px;margin-bottom:20px;border:1px solid var(--card-border)}.access-section{text-align:center}.access-title{font-size:1.4rem;color:var(--primary);margin-bottom:10px;font-weight:600}.access-subtitle{color:var(--gray);margin-bottom:15px;font-size:1rem}.access-form{display:flex;flex-direction:column;gap:10px;margin-bottom:15px}.access-input{width:100%;padding:12px 15px;background:var(--input-bg);border:1px solid #ccc;border-radius:8px;font-size:1rem}
+        .black-btn, .simple-link, .manual-query-btn, .refresh-btn {
+            background: #000;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            padding: 12px 20px;
+            transition: all .2s ease;
+            text-align: center;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .load-more-btn {
+            background: #000;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            padding: 12px 20px;
+            transition: all .2s ease;
+            text-align: center;
+            width: 100%;
+            margin-top: 10px;
+        }
+        .load-more-btn:disabled { opacity: 0.5; cursor: not-allowed; background: #333; }
+        .black-btn:active, .simple-link:active, .manual-query-btn:active, .refresh-btn:active, .load-more-btn:active { transform: scale(0.98); background: #222; }
+        .simple-link { display: block; margin-top: 10px; }
+        .run-section .simple-link { margin-top: 5px; }
+        .run-section{text-align:center}.run-title{font-size:1.4rem;color:var(--primary);margin-bottom:10px;font-weight:600}.run-subtitle{color:var(--gray);margin-bottom:15px}.run-text{color:var(--gray);font-size:.9rem;margin-top:10px}.search-title{font-size:1.2rem;margin-bottom:12px;font-weight:600}.hint-text{font-size:0.75rem;color:var(--gray);margin-bottom:12px}.flex-row{display:flex;gap:8px;flex-wrap:wrap}.flex-row .black-btn{flex:1}.search-input{flex:2;padding:12px 15px;background:var(--input-bg);border:1px solid #ccc;border-radius:8px;font-size:1rem}.dropdown-container{position:relative;width:100%;margin:12px 0}.goods-dropdown{width:100%;padding:12px 15px;background:var(--input-bg);border:1px solid #ccc;border-radius:8px;font-size:1rem;cursor:pointer}.dropdown-arrow{position:absolute;right:15px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--gray)}.manual-input-group{margin-top:12px}.manual-input-group h4{font-size:0.9rem;margin-bottom:5px}.manual-input{width:100%;padding:12px 15px;background:var(--input-bg);border:1px solid #ccc;border-radius:8px}.query-status{display:none;margin-top:10px;font-size:.8rem;color:var(--primary);text-align:center;padding:8px;background:#f0f0f0;border-radius:8px}header{text-align:center;margin-bottom:20px;padding:15px;background:var(--card-bg);border-radius:12px;box-shadow:var(--shadow);border:1px solid var(--card-border)}h1{color:var(--primary);margin-bottom:8px;font-size:1.5rem}.current-goods{margin-top:10px;font-size:.9rem;color:var(--gray)}.current-goods-name{font-size:1rem;color:var(--primary);font-weight:500}.goods-image-container{text-align:center;margin:15px auto}.goods-image{display:block;max-width:120px;max-height:120px;margin:0 auto;border-radius:8px;box-shadow:var(--shadow);object-fit:cover}.last-update{font-size:.8rem;color:var(--gray);margin-top:8px}.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}.stat-card{background:var(--card-bg);border-radius:10px;padding:15px;text-align:center;box-shadow:var(--shadow);border:1px solid var(--card-border)}.stat-value{font-size:1.4rem;font-weight:bold;color:var(--primary);margin-bottom:5px;word-break:break-word}.stat-label{color:var(--gray);font-size:.75rem}.card-title{font-size:1.3rem;margin-bottom:15px;color:var(--dark);border-bottom:2px solid var(--primary);padding-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:nowrap}.auto-refresh-toggle{display:flex;align-items:center;gap:6px;font-size:.75rem;white-space:nowrap;margin-left:8px}.auto-refresh-toggle label,.auto-refresh-toggle span{white-space:nowrap}.interval-input{width:55px;padding:4px 4px;border:1px solid #ccc;border-radius:6px;text-align:center;font-size:.7rem}
+        .time-filter-panel { background: #f9f9f9; padding: 12px 15px; border-radius: 12px; margin-bottom: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border: 1px solid var(--card-border); }
+        .time-filter-panel label { font-weight: 500; font-size: 0.85rem; color: #333; }
+        .datetime-input { flex: 2; min-width: 180px; padding: 8px 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 0.85rem; background: white; }
+        .apply-time-btn { background: #000; color: white; border: none; border-radius: 8px; padding: 8px 16px; font-weight: 500; cursor: pointer; font-size: 0.8rem; }
+        .loadmore-area {
+            margin-top: 15px;
+            text-align: center;
+        }
+        .trade-scroll-wrapper {
+            max-height: 480px;
+            overflow-y: auto;
+            border-radius: 8px;
+            border: 1px solid var(--card-border);
+            margin-top: 15px;
+            -webkit-overflow-scrolling: touch;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+            table-layout: fixed;
+        }
+        th, td {
+            padding: 10px 8px;
+            border-bottom: 1px solid #e0e0e0;
+            vertical-align: middle;
+            word-break: break-word;
+        }
+        /* 三列均分宽度 */
+        th:nth-child(1), td:nth-child(1) { width: 33.33%; text-align: left; }
+        th:nth-child(2), td:nth-child(2) { width: 33.33%; text-align: center; }
+        th:nth-child(3), td:nth-child(3) { width: 33.33%; text-align: right; }
+        th { background: var(--table-header); font-weight: 600; }
+        tr:hover { background: var(--hover-bg); }
+        .price { font-weight: bold; color: var(--primary); }
+        .time { color: var(--gray); font-size: 0.75rem; }
+        @media (max-width: 560px){
+            th, td { padding: 8px 4px; font-size: 0.72rem; }
+            .stats-grid { grid-template-columns: repeat(2,1fr); }
+            .stat-value { font-size: 1.1rem; }
+            .auto-refresh-toggle { font-size: .7rem; gap: 4px; }
+            .interval-input { width: 48px; }
+            .time-filter-panel { flex-direction: column; align-items: stretch; }
+            .apply-time-btn { align-self: flex-start; }
+            .trade-scroll-wrapper { max-height: 360px; }
+        }
+        .notification{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#000;color:#fff;padding:12px 20px;border-radius:8px;z-index:1000;max-width:90%;text-align:center; font-size:0.85rem;}
+        .hidden{display:none}
+        .error{text-align:center;padding:20px;color:var(--dark);background:rgba(0,0,0,.05);border-radius:10px}
+        .loading{text-align:center;padding:20px;color:var(--gray)}
+        footer{text-align:center;margin-top:25px;padding:15px;color:var(--gray);border-top:1px solid #e0e0e0;font-size:.8rem}
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="access-section" id="access-section">
+        <h2 class="access-title">访问验证</h2>
+        <p class="access-subtitle">请输入访问密码查看iBox交易记录</p>
+        <div class="access-form">
+            <input type="password" class="access-input" id="access-password-input" placeholder="请输入访问密码">
+            <button class="black-btn" id="access-btn">验证</button>
+        </div>
+        <p class="access-hint" style="font-size:.8rem;color:var(--gray);margin-top:10px;">访问密码位于QQ群：995740657、791206969的群公告</p>
+        <a href="https://qm.qq.com/q/pTXUMVajqE" class="simple-link" target="_blank">获取访问密码渠道 1</a>
+        <a href="https://qm.qq.com/q/m13Gif7irS" class="simple-link" target="_blank">获取访问密码渠道 2</a>
+    </div>
+
+    <div id="main-content" class="hidden">
+        <div class="run-section">
+            <h2 class="run-title">成交数据由RUN科技独家提供</h2>
+            <p class="run-subtitle">上车请加下方RUN科技群</p>
+            <p class="run-text">群号：995740657</p>
+            <a href="https://qm.qq.com/q/ZkLZvvzTig" class="simple-link" target="_blank">加入RUN科技1群</a>
+            <p class="run-text" style="margin-top:10px;">群号：791206969</p>
+            <a href="https://qm.qq.com/q/m13Gif7irS" class="simple-link" target="_blank">加入RUN科技2群</a>
+        </div>
+
+        <div class="search-section">
+            <h3 class="search-title">iBox 藏品成交查询</h3>
+            <div class="hint-text">
+                输入关键词 → 搜索iBox藏品 → 从下拉框选择 → 点击查看成交记录 (或直接输入ID)
+            </div>
+            <div class="flex-row">
+                <input type="text" id="search-keyword" class="search-input" placeholder="输入藏品名称/关键词" value="">
+                <button id="do-search-btn" class="black-btn">搜索藏品</button>
+            </div>
+            <div class="dropdown-container">
+                <select id="goods-select" class="goods-dropdown">
+                    <option value="">-- 请先搜索，选择iBox藏品 --</option>
+                </select>
+                <div class="dropdown-arrow">▼</div>
+            </div>
+            <div class="flex-row" style="margin: 12px 0;">
+                <button id="view-trade-btn" class="black-btn" style="flex:2">查看选中藏品成交记录</button>
+                <button id="refresh-trade-btn" class="black-btn" style="flex:1">立即刷新成交数据</button>
+            </div>
+            <div class="manual-input-group">
+                <h4>手动输入藏品ID查询</h4>
+                <div class="flex-row">
+                    <input type="text" id="manual-art-id" class="manual-input" placeholder="输入藏品ID (数字)">
+                    <button id="manual-query-btn" class="black-btn">手动查询</button>
+                </div>
+            </div>
+            <div id="query-status" class="query-status">正在加载...</div>
+        </div>
+
+        <header>
+            <h1>iBox · 实时成交</h1>
+            <div class="current-goods">当前藏品ID: <span id="current-goods-id">--</span></div>
+            <div class="current-goods-name">藏品名称: <span id="current-goods-name">--</span></div>
+            <div class="goods-image-container" id="goods-img-container">
+                <img id="goods-img" class="goods-image" alt="藏品图片" style="display:none">
+                <div id="img-error" style="display:none; font-size:12px; color:#999">图片加载失败</div>
+            </div>
+            <div class="last-update">最后更新: <span id="update-time">--:--:--</span></div>
+        </header>
+
+        <div class="stats-grid" id="stats-container"></div>
+
+        <div class="card">
+            <h2 class="card-title">
+                成交记录
+                <div class="auto-refresh-toggle">
+                    <label>自动刷新</label>
+                    <input type="checkbox" id="auto-refresh-check" checked>
+                    <span>间隔</span>
+                    <input type="number" id="refresh-interval" class="interval-input" min="3" max="60" step="1" value="15">
+                    <span>秒</span>
+                </div>
+            </h2>
+            <div class="time-filter-panel">
+                <label>选择时间</label>
+                <input type="datetime-local" id="trade-datetime" class="datetime-input" step="60">
+                <button id="apply-time-btn" class="apply-time-btn">查看指定时间下的记录</button>
+                <span style="font-size:0.7rem; color:#888;">提示: 点击指定时间按钮后会暂停自动刷新</span>
+            </div>
+
+            <div id="trade-scroll-wrapper" class="trade-scroll-wrapper">
+                <div id="trade-table-container">
+                    <div class="loading">请选择藏品并点击查看成交记录</div>
+                </div>
+            </div>
+            <!-- 手动加载更多按钮区域 -->
+            <div class="loadmore-area" id="loadmore-area">
+                <button id="load-more-btn" class="load-more-btn">加载更多成交记录</button>
+                <div id="loadmore-status" style="font-size:0.7rem; margin-top:6px; color:#666;"></div>
+            </div>
+        </div>
+
+        <footer>技术支持：RUN科技</footer>
+    </div>
+</div>
+
+<script>
+    (function(){
+        const API_BASE = "https://ibox.1376888.xyz.com/?target=https://www.ztan.art";
+        const BUILTIN_MOBILE = "18290340791";
+        const BUILTIN_PASSWORD = "wml790808";
+        
+        const STORAGE_KEY = "ztan_session_info";
+        
+        let currentSession = { token: "", sessionId: "", userId: "", nickname: "" };
+        let globalRequestId = null;
+        let isLoggingIn = false;
+        let loginPromise = null;
+        
+        let currentArtId = null;
+        let currentArtDetail = null;
+        let currentTradeList = [];
+        let autoRefreshTimer = null;
+        let autoEnabled = true;
+        
+        // 分页游标
+        let currentLastId = 0;
+        let currentLastTime = 0;
+        let hasMore = true;
+        let isLoadingMore = false;
+        
+        // 两种查询模式
+        let queryMode = "latest";      // latest / custom
+        let customDateStr = "";
+        let latestFixedDateStr = "";
+        
+        // DOM 元素
+        const searchKeywordInput = document.getElementById('search-keyword');
+        const doSearchBtn = document.getElementById('do-search-btn');
+        const goodsSelect = document.getElementById('goods-select');
+        const viewTradeBtn = document.getElementById('view-trade-btn');
+        const refreshTradeBtn = document.getElementById('refresh-trade-btn');
+        const manualArtIdInput = document.getElementById('manual-art-id');
+        const manualQueryBtn = document.getElementById('manual-query-btn');
+        const queryStatusDiv = document.getElementById('query-status');
+        const currentGoodsIdSpan = document.getElementById('current-goods-id');
+        const currentGoodsNameSpan = document.getElementById('current-goods-name');
+        const goodsImg = document.getElementById('goods-img');
+        const imgErrorDiv = document.getElementById('img-error');
+        const updateTimeSpan = document.getElementById('update-time');
+        const autoRefreshCheck = document.getElementById('auto-refresh-check');
+        const refreshIntervalInput = document.getElementById('refresh-interval');
+        const tradeContainer = document.getElementById('trade-table-container');
+        const statsContainer = document.getElementById('stats-container');
+        const loadMoreBtn = document.getElementById('load-more-btn');
+        const loadmoreStatusSpan = document.getElementById('loadmore-status');
+        const tradeDatetimeInput = document.getElementById('trade-datetime');
+        const applyTimeBtn = document.getElementById('apply-time-btn');
+        
+        // 加密函数
+        const CRC_BASE = "00000000 77073096 EE0E612C 990951BA 076DC419 706AF48F E963A535 9E6495A3 0EDB8832 E0D5E91E 79DCB8A4 97D2D988 7EB17CBD E7B82D07 09B64C2B 90BF1D91 1DB71064 F3B97148 6AB020F2 84BE41DE 1ADAD47D 6DDDE4EB F4D4B551 83D385C7 136C9856 646BA8C0 FD62F97A 8A65C9EC 14015C4F 63066CD9 FA0F3D63 8D080DF5 3B6E20C8 4C69105E D56041E4 A2677172 3C03E4D1 4B04D447 D20D85FD A50AB56B 35B5A8FA 42B2986C DBBBC9D6 ACBCF940 32D86CE3 45DF5C75 DCD60DCF ABD13D59 26D930AC 51DE003A C8D75180 BFD06116 21B4F4B5 56B3C423 CFBA9599 B8BDA50F 2802B89E 5F058808 C60CD9B2 B10BE924 2F6F7C87 58684C11 C1611DAB B6662D3D 76DC4190 01DB7106 98D220BC EFD5102A 71B18589 06B6B51F 9FBFE4A5 E8B8D433 7807C9A2 0F00F934 9609A88E E10E9818 7F6A0DBB 086D3D2D 91646C97 E6635C01 6B6B51F4 1C6C6162 856530D8 F262004E 6C0695ED 1B01A57B 8208F4C1 F50FC457 65B0D9C6 12B7E950 8BBEB8EA FCB9887C 62DD1DDF 15DA2D49 8CD37CF3 FBD44C65 4DB26158 3AB551CE A3BC0074 D4BB30E2 4ADFA541 3DD895D7 A4D1C46D D3D6F4FB 4369E96A 346ED9FC AD678846 DA60B8D0 44042D73 33031DE5 AA0A4C5F DD0D7CC9 5005713C 270241AA BE0B1010 C90C2086 5768B525 206F85B3 B966D409 CE61E49F 5EDEF90E 29D9C998 B0D09822 C7D7A8B4 59B33D17 2EB40D81 B7BD5C3B C0BA6CAD EDB88320 9ABFB3B6 03B6E20C 74B1D29A EAD54739 9DD277AF 04DB2615 73DC1683 E3630B12 94643B84 0D6D6A3E 7A6A5AA8 E40ECF0B 9309FF9D 0A00AE27 7D079EB1 F00F9344 8708A3D2 1E01F268 6906C2FE F762575D 806567CB 196C3671 6E6B06E7 FED41B76 89D32BE0 10DA7A5A 67DD4ACC F9B9DF6F 8EBEEFF9 17B7BE43 60B08ED5 D6D6A3E8 A1D1937E 38D8C2C4 4FDFF252 D1BB67F1 A6BC5767 3FB506DD 48B2364B D80D2BDA AF0A1B4C 36034AF6 41047A60 DF60EFC3 A867DF55 316E8EEF 4669BE79 CB61B38C BC66831A 256FD2A0 5268E236 CC0C7795 BB0B4703 220216B9 5505262F C5BA3BBE B2BD0B28 2BB45A92 5CB36A04 C2D7FFA7 B5D0CF31 2CD99E8B 5BDEAE1D 9B64C2B0 EC63F226 756AA39C 026D930A 9C0906A9 EB0E363F 72076785 05005713 95BF4A82 E2B87A14 7BB12BAE 0CB61B38 92D28E9B E5D5BE0D 7CDCEFB7 0BDBDF21 86D3D2D4 F1D4E242 68DDB3F8 1FDA836E 81BE16CD F6B9265B 6FB077E1 18B74777 88085AE6 FF0F6A70 66063BCA 11010B5C 8F659EFF F862AE69 616BFFD3 166CCF45 A00AE278 D70DD2EE 4E048354 3903B3C2 A7672661 D06016F7 4969474D 3E6E77DB AED16A4A D9D65ADC 40DF0B66 37D83BF0 A9BCAE53 DEBB9EC5 47B2CF7F 30B5FFE9 BDBDF21C CABAC28A 53B39330 24B4A3A6 BAD03605 CDD70693 54DE5729 23D967BF B3667A2E C4614AB8 5D681B02 2A6F2B94 B40BBE37 C30C8EA1 5A05DF1B 2D02EF8D".split(" ");
+        const SIGN_STR = "z0kOAia3";
+        function stringModulo(numStr, divisor) { let r=0; for(let i=0;i<numStr.length;i++) r=(r*10+parseInt(numStr[i],10))%divisor; return r; }
+        function shuffleCRCTable(requestId) { 
+            let numericStr = requestId.replace(/[a-z\-]/g,"");
+            let o = stringModulo(numericStr, 224);
+            let head = CRC_BASE.slice(0,32);
+            let tail = CRC_BASE.slice(32+o);
+            let mid = CRC_BASE.slice(32,32+o);
+            return [...head,...tail,...mid];
+        }
+        function md5(s){ return CryptoJS.MD5(s).toString(); }
+        function customCRC(str, init, table){
+            let n = ((init ^ 0xFFFFFFFF) >>> 0);
+            for(let i=0;i<str.length;i++){
+                let f = (n ^ str.charCodeAt(i)) & 0xFF;
+                let p = parseInt(table[f], 16);
+                n = (((n >>> 4) ^ p) & 0xFFFFFFFF) >>> 0;
+            }
+            return ((n ^ 0xFFFFFFFF) >>> 0);
+        }
+        function padStart(str, len, ch){ while(str.length < len) str = ch + str; return str; }
+        function generateSign(version, dataJson, time, token, sessionId, requestId){
+            let rand1="", rand2="";
+            for(let i=0;i<4;i++) rand1+=Math.floor(Math.random()*10);
+            for(let i=0;i<4;i++) rand2+=Math.floor(Math.random()*10);
+            let table = shuffleCRCTable(requestId);
+            let c = rand1+rand2;
+            let init = parseInt(rand1,10)+parseInt(rand2,10);
+            let crcVal = customCRC(c, init, table);
+            let f = SIGN_STR + version + dataJson + String(time) + token + sessionId + requestId + String(crcVal);
+            let md5Hash = md5(f);
+            let sign = rand1 + md5Hash + rand2;
+            let keyRand = padStart(String((crcVal + parseInt(c,10)) % 100000000), 8, "0");
+            let key = SIGN_STR + keyRand;
+            return {sign, key};
+        }
+        function decryptResponse(encryptedBase64, aesKey){
+            try{
+                let keyWord = CryptoJS.enc.Utf8.parse(aesKey);
+                let decrypted = CryptoJS.AES.decrypt(encryptedBase64, keyWord, { mode: CryptoJS.mode.ECB, padding: CryptoJS.pad.Pkcs7 });
+                let wordArray = decrypted;
+                let decryptedBytes = [];
+                for (let i = 0; i < wordArray.sigBytes; i++) decryptedBytes.push((wordArray.words[i >>> 2] >>> (24 - (i % 4) * 8)) & 0xff);
+                let base64Str = String.fromCharCode.apply(null, decryptedBytes);
+                let rawBytes = atob(base64Str).split('').map(c => c.charCodeAt(0));
+                let inflated = pako.inflateRaw(new Uint8Array(rawBytes));
+                return new TextDecoder("utf-8").decode(inflated);
+            }catch(e){ console.error(e); return null; }
+        }
+        function genUUID() { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c=>{ let r=Math.random()*16|0, v=c==='x'?r:(r&0x3|0x8); return v.toString(16); }); }
+        
+        function saveSessionToLocal() { localStorage.setItem(STORAGE_KEY, JSON.stringify({ token: currentSession.token, sessionId: currentSession.sessionId, userId: currentSession.userId, nickname: currentSession.nickname, savedAt: Date.now() })); }
+        function loadSessionFromLocal() { try { const data = JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}'); if(data.token && data.sessionId) { currentSession = data; return true; } } catch(e){} return false; }
+        function clearSessionLocal() { localStorage.removeItem(STORAGE_KEY); currentSession = { token: "", sessionId: "", userId: "", nickname: "" }; }
+        
+        async function performLogin() {
+            const tempRequestId = genUUID();
+            const loginParams = { mobile: BUILTIN_MOBILE, code:"", password: BUILTIN_PASSWORD, forgot:0, ic:"", type:2, openid:"", jsCode:"" };
+            const time = Math.floor(Date.now()/1000);
+            const paramsJson = JSON.stringify(loginParams);
+            const {sign, key} = generateSign("1.0", paramsJson, time, "", "", tempRequestId);
+            const aesKeyRaw = key.substring(0,16);
+            const payload = { data: paramsJson, verify: JSON.stringify({ time, sessionId:"", version:"1.0", gz:true, sign }) };
+            const resp = await fetch(API_BASE+"/api/login/normal?_t="+Date.now(), { method:"POST", headers:{"Content-Type":"application/json","x-request-id":tempRequestId,"app-name":"ztwap","app-ver":"1.8.6","app-platform":"web","device-id":"17778981653577018631","x-token":"", "Origin":"https://www.ztan.art","Referer":"https://www.ztan.art/h5/"}, body:JSON.stringify(payload) });
+            const json = await resp.json();
+            if(json.code!==1) throw new Error("登录失败: "+json.message);
+            const decrypted = decryptResponse(json.data, aesKeyRaw);
+            const loginData = JSON.parse(decrypted);
+            const sessionId = loginData.session_id || loginData.sessionId;
+            if(!sessionId) throw new Error("未获取到session_id");
+            return { token: sessionId, sessionId, userId: loginData.user?.id || "", nickname: loginData.user?.username || "用户" };
+        }
+        
+        async function ensureLogin(force=false) {
+            if(isLoggingIn) return loginPromise;
+            if(currentSession.token && !force) return true;
+            if(!force && loadSessionFromLocal()) {
+                try {
+                    await apiRequest("/api/art/goods_list", JSON.stringify({ keyword: "test", page:1, pageNum:1 }), "1.0");
+                    return true;
+                } catch(e) { clearSessionLocal(); }
+            }
+            isLoggingIn = true;
+            loginPromise = (async () => {
+                try {
+                    globalRequestId = genUUID();
+                    const session = await performLogin();
+                    currentSession = session;
+                    saveSessionToLocal();
+                    return true;
+                } catch(e) {
+                    showNotification("登录失败: "+e.message, true);
+                    throw e;
+                } finally {
+                    isLoggingIn = false;
+                }
+            })();
+            return loginPromise;
+        }
+        
+        async function apiRequest(endpoint, paramsJson, version="2.0"){
+            if(!globalRequestId) globalRequestId = genUUID();
+            await ensureLogin();
+            const makeRequest = async () => {
+                const time = Math.floor(Date.now()/1000);
+                const {sign, key} = generateSign(version, paramsJson, time, currentSession.token, currentSession.sessionId, globalRequestId);
+                const aesKeyRaw = key.substring(0,16);
+                const verifyObj = { time, sessionId: currentSession.sessionId, version, gz: true, sign };
+                const payload = { data: paramsJson, verify: JSON.stringify(verifyObj) };
+                const resp = await fetch(API_BASE + endpoint + "?_t="+Date.now(), { method:"POST", headers:{"Host":"www.ztan.art","Content-Type":"application/json","x-request-id":globalRequestId,"app-name":"ztwap","app-ver":"1.8.6","app-platform":"web","device-id":"17778981653577018631","x-token":currentSession.token,"Accept":"application/json","User-Agent":"Mozilla/5.0","Origin":"https://www.ztan.art","Referer":"https://www.ztan.art/h5/"}, body:JSON.stringify(payload) });
+                const jsonResp = await resp.json();
+                if(jsonResp.code !== 1){
+                    if(jsonResp.code === 401 || (jsonResp.message && (jsonResp.message.includes("登录") || jsonResp.message.includes("token")))) throw new Error("UNAUTHORIZED");
+                    throw new Error(jsonResp.message || "请求错误");
+                }
+                const decrypted = decryptResponse(jsonResp.data, aesKeyRaw);
+                if(!decrypted) throw new Error("解密失败");
+                return JSON.parse(decrypted);
+            };
+            try { return await makeRequest(); } catch(err) {
+                if(err.message === "UNAUTHORIZED") { clearSessionLocal(); currentSession = { token: "", sessionId: "", userId: "", nickname: "" }; await ensureLogin(true); return await makeRequest(); }
+                throw err;
+            }
+        }
+        
+        function showNotification(msg, isErr=false){
+            const div = document.createElement('div'); div.className = 'notification'; div.textContent = msg;
+            if(isErr) div.style.background = "#b91c1c";
+            document.body.appendChild(div);
+            setTimeout(()=>{ div.style.opacity='0'; setTimeout(()=>div.remove(),300); }, 2500);
+        }
+        function escapeHtml(s){ return String(s).replace(/[&<>]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m])); }
+        
+        function getCurrentDateTimeStr() {
+            const now = new Date();
+            return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+        }
+        
+        async function fetchTradePage(last_time=0, last_id=0) {
+            let dateParam;
+            if (queryMode === "latest") {
+                if (!latestFixedDateStr) latestFixedDateStr = getCurrentDateTimeStr();
+                dateParam = latestFixedDateStr;
+            } else {
+                if (!customDateStr) throw new Error("未指定自定义时间");
+                dateParam = customDateStr;
+            }
+            const params = { art_id: String(currentArtId), platform_id: "4", date: dateParam, last_time, last_id };
+            const resp = await apiRequest("/api/art/trade", JSON.stringify(params), "2.0");
+            return { list: resp.list || [] };
+        }
+        
+        async function resetAndLoadFirstPage() {
+            if (!currentArtId) return;
+            if (queryMode === "latest") latestFixedDateStr = getCurrentDateTimeStr();
+            currentLastId = 0;
+            currentLastTime = 0;
+            const page = await fetchTradePage(0, 0);
+            currentTradeList = page.list;
+            hasMore = (page.list.length > 0);
+            if (currentTradeList.length > 0) {
+                const last = currentTradeList[currentTradeList.length-1];
+                currentLastId = last.id;
+                currentLastTime = last.ts || 0;
+            }
+            await renderAllStatsAndTrades();
+            updateLoadMoreButtonState();
+        }
+        
+        async function loadMoreTrades() {
+            if (!currentArtId) { showNotification("请先选择藏品", true); return; }
+            if (!hasMore) { showNotification("已无更多成交记录", false); return; }
+            if (isLoadingMore) return;
+            isLoadingMore = true;
+            loadMoreBtn.disabled = true;
+            loadmoreStatusSpan.innerText = "加载中...";
+            try {
+                const page = await fetchTradePage(currentLastTime, currentLastId);
+                if (page.list && page.list.length > 0) {
+                    currentTradeList.push(...page.list);
+                    const last = page.list[page.list.length-1];
+                    currentLastId = last.id;
+                    currentLastTime = last.ts || 0;
+                    hasMore = true;
+                    await renderAllStatsAndTrades();
+                } else {
+                    hasMore = false;
+                    await renderAllStatsAndTrades();
+                }
+                updateLoadMoreButtonState();
+                if (!hasMore) showNotification("已加载全部成交记录", false);
+            } catch(e) {
+                showNotification("加载更多失败: "+e.message, true);
+            } finally {
+                isLoadingMore = false;
+                loadMoreBtn.disabled = false;
+                if (!hasMore) loadmoreStatusSpan.innerText = "已无更多数据";
+                else loadmoreStatusSpan.innerText = "";
+            }
+        }
+        
+        function updateLoadMoreButtonState() {
+            if (hasMore) {
+                loadMoreBtn.disabled = false;
+                loadMoreBtn.innerText = "加载更多成交记录";
+                loadmoreStatusSpan.innerText = "";
+            } else {
+                loadMoreBtn.disabled = true;
+                loadMoreBtn.innerText = "已无更多成交记录";
+                loadmoreStatusSpan.innerText = "没有更多数据了";
+            }
+        }
+        
+        // 查看最新成交
+        async function loadLatestTrades() {
+            if (!currentArtId) { showNotification("请选择藏品", true); return; }
+            queryMode = "latest";
+            customDateStr = "";
+            tradeDatetimeInput.value = "";
+            latestFixedDateStr = getCurrentDateTimeStr();
+            if (!autoEnabled) {
+                autoEnabled = true;
+                autoRefreshCheck.checked = true;
+                startAutoRefresh();
+                showNotification("已切换至最新成交模式，自动刷新已开启", false);
+            } else {
+                if (autoRefreshTimer) stopAutoRefresh();
+                startAutoRefresh();
+            }
+            queryStatusDiv.style.display = "block";
+            try {
+                await resetAndLoadFirstPage();
+                updateTimeSpan.innerText = new Date().toLocaleTimeString();
+                showNotification("已加载最新成交记录", false);
+            } catch(e) {
+                showNotification("加载最新成交失败: "+e.message, true);
+            } finally {
+                queryStatusDiv.style.display = "none";
+            }
+        }
+        
+        // 查看指定时间记录
+        async function loadCustomTimeTrades() {
+            const rawDate = tradeDatetimeInput.value;
+            if (!rawDate) { showNotification("请选择日期时间", true); return; }
+            const dateObj = new Date(rawDate);
+            if (isNaN(dateObj.getTime())) { showNotification("无效时间", true); return; }
+            const formatted = `${dateObj.getFullYear()}-${String(dateObj.getMonth()+1).padStart(2,'0')}-${String(dateObj.getDate()).padStart(2,'0')} ${String(dateObj.getHours()).padStart(2,'0')}:${String(dateObj.getMinutes()).padStart(2,'0')}`;
+            customDateStr = formatted;
+            queryMode = "custom";
+            if (autoEnabled) {
+                autoEnabled = false;
+                autoRefreshCheck.checked = false;
+                stopAutoRefresh();
+                showNotification("已切换至指定时间查询，自动刷新已暂停", false);
+            }
+            if (!currentArtId) { showNotification("请先选择藏品", true); return; }
+            queryStatusDiv.style.display = "block";
+            try {
+                await resetAndLoadFirstPage();
+                updateTimeSpan.innerText = new Date().toLocaleTimeString();
+                showNotification(`已加载 ${formatted} 的成交记录`, false);
+            } catch(e) {
+                showNotification("加载指定时间成交失败: "+e.message, true);
+            } finally {
+                queryStatusDiv.style.display = "none";
+            }
+        }
+        
+        async function refreshCurrentTrades() {
+            if (!currentArtId) { showNotification("请先选择藏品", true); return; }
+            if (queryMode === "latest") latestFixedDateStr = getCurrentDateTimeStr();
+            await resetAndLoadFirstPage();
+            updateTimeSpan.innerText = new Date().toLocaleTimeString();
+            showNotification("数据已刷新", false);
+        }
+        
+        function startAutoRefresh() {
+            if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+            if (!autoEnabled) return;
+            if (queryMode !== "latest") return;
+            let sec = parseInt(refreshIntervalInput.value, 10);
+            if (isNaN(sec) || sec < 3) sec = 15;
+            autoRefreshTimer = setInterval(async () => {
+                if (currentArtId && autoEnabled && queryMode === "latest") {
+                    latestFixedDateStr = getCurrentDateTimeStr();
+                    await resetAndLoadFirstPage();
+                    updateTimeSpan.innerText = new Date().toLocaleTimeString();
+                }
+            }, sec * 1000);
+        }
+        
+        function stopAutoRefresh() {
+            if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+            autoRefreshTimer = null;
+        }
+        
+        function toggleAutoRefresh(checked) {
+            autoEnabled = checked;
+            if (checked && queryMode === "latest") {
+                startAutoRefresh();
+                showNotification("自动刷新已开启", false);
+            } else {
+                stopAutoRefresh();
+                if (!checked) showNotification("自动刷新已关闭", false);
+                else if (queryMode !== "latest") showNotification("当前为指定时间模式，自动刷新无效", false);
+            }
+        }
+        
+        async function fetchArtDetail(artId){
+            const resp = await apiRequest("/api/art/detail", JSON.stringify({ id: String(artId) }), "1.0");
+            const data = resp.data || resp;
+            currentArtDetail = data;
+            currentGoodsNameSpan.innerText = data.goods_name || "藏品"+artId;
+            currentGoodsIdSpan.innerText = artId;
+            if(data.img_url){
+                goodsImg.src = data.img_url;
+                goodsImg.style.display = "block";
+                imgErrorDiv.style.display = "none";
+                goodsImg.onerror = ()=>{ goodsImg.style.display="none"; imgErrorDiv.style.display="block"; };
+            }else{ goodsImg.style.display="none"; imgErrorDiv.style.display="block"; }
+            return data;
+        }
+        
+        async function renderAllStatsAndTrades(){
+            if(!currentArtDetail) return;
+            const detail = currentArtDetail, more = detail.more_info || {};
+            const totalSupply = detail.num || 0, circulation = detail.sale_num || 0, nowMoney = parseFloat(detail.now_money || 0), marketCap = (nowMoney * circulation) / 10000;
+            const max24 = more.max_money ? parseFloat(more.max_money).toFixed(2) : '--', min24 = more.min_money ? parseFloat(more.min_money).toFixed(2) : '--';
+            const hourAmount = more.buy_money_1 ? parseFloat(more.buy_money_1).toFixed(2) : '0.00', dayTotalAmount = more.buy_money_24 ? parseFloat(more.buy_money_24).toFixed(2) : '0.00';
+            const ratePercent = ((detail.rate_today || 0) / 100).toFixed(2), openPrice = detail.today_money ? parseFloat(detail.today_money).toFixed(2) : '--', floorPrice = nowMoney.toFixed(2);
+            statsContainer.innerHTML = [
+                { label: "发行量", value: totalSupply.toLocaleString() },{ label: "流通量", value: circulation.toLocaleString() },{ label: "总市值(万元)", value: marketCap.toFixed(2) },{ label: "24H最高(元)", value: max24 },{ label: "24H最低(元)", value: min24 },{ label: "60分成交额(元)", value: hourAmount },{ label: "今日涨跌(%)", value: ratePercent+"%" },{ label: "今开盘价(元)", value: openPrice },{ label: "地板价(元)", value: floorPrice },{ label: "今日成交总额(元)", value: dayTotalAmount }
+            ].map(card => `<div class="stat-card"><div class="stat-value">${card.value}</div><div class="stat-label">${card.label}</div></div>`).join('');
+            if(!currentTradeList.length) tradeContainer.innerHTML = '<div class="error">暂无成交记录</div>';
+            else {
+                let html = `<table><thead><tr><th>藏品信息</th><th>成交价格</th><th>成交时间</th></tr></thead><tbody>`;
+                currentTradeList.forEach(t => {
+                    const name = t.goods_name || currentArtDetail?.goods_name || "藏品";
+                    const price = parseFloat(t.money).toFixed(2);
+                    const timeStr = t.time || "--";
+                    html += `<tr>
+                        <td><div style="font-weight:500">${escapeHtml(name)}</div><div style="font-size:0.7rem;color:#666">藏品ID: ${escapeHtml(String(t.art_id))}</div></td>
+                        <td class="price">¥${price}</td>
+                        <td class="time">${escapeHtml(timeStr)}</td>
+                    </tr>`;
+                });
+                html += `</tbody></table>`;
+                tradeContainer.innerHTML = html;
+            }
+            updateTimeSpan.innerText = new Date().toLocaleTimeString();
+        }
+        
+        async function loadArtworkAndInit(artId) {
+            if (!artId) return;
+            currentArtId = artId;
+            queryStatusDiv.style.display = "block";
+            try {
+                await fetchArtDetail(artId);
+                queryMode = "latest";
+                customDateStr = "";
+                tradeDatetimeInput.value = "";
+                latestFixedDateStr = getCurrentDateTimeStr();
+                if (!autoEnabled) {
+                    autoEnabled = true;
+                    autoRefreshCheck.checked = true;
+                }
+                startAutoRefresh();
+                await resetAndLoadFirstPage();
+                updateTimeSpan.innerText = new Date().toLocaleTimeString();
+                showNotification(`已加载藏品 ${currentArtDetail?.goods_name || artId}`, false);
+            } catch(e) {
+                showNotification("加载失败: "+e.message, true);
+            } finally {
+                queryStatusDiv.style.display = "none";
+            }
+        }
+        
+        async function searchGoods(keyword){
+            if(!keyword.trim()){ showNotification("请输入关键词",true); return []; }
+            queryStatusDiv.style.display = "block"; queryStatusDiv.innerHTML = "正在搜索藏品...";
+            try{
+                const params = { keyword: keyword.trim(), page:1, pageNum:30 };
+                const resp = await apiRequest("/api/art/goods_list", JSON.stringify(params), "1.0");
+                const allList = resp.list || [];
+                const iboxList = allList.filter(item => item.platform_id === 4 || (item.platform_name && item.platform_name.toLowerCase().includes('ibox')));
+                goodsSelect.innerHTML = '<option value="">-- 请先搜索，选择iBox藏品 --</option>';
+                iboxList.forEach(item => { const opt = document.createElement('option'); opt.value = item.id; opt.textContent = `${item.goods_name} (ID:${item.id})  ¥${item.now_money || '--'}`; opt.setAttribute('data-name', item.goods_name); goodsSelect.appendChild(opt); });
+                if(iboxList.length===0) showNotification("未找到iBox平台藏品", true);
+                else showNotification("找到 "+iboxList.length+" 个iBox藏品");
+                return iboxList;
+            }catch(e){ showNotification("搜索失败: "+e.message, true); return []; } finally{ queryStatusDiv.style.display = "none"; }
+        }
+        
+        // 事件绑定
+        doSearchBtn.onclick = async ()=>{ await searchGoods(searchKeywordInput.value); };
+        viewTradeBtn.onclick = async ()=>{ const id=goodsSelect.value; if(id) await loadArtworkAndInit(id); else showNotification("请选择藏品",true); };
+        refreshTradeBtn.onclick = async ()=>{ if(currentArtId) await refreshCurrentTrades(); else showNotification("请先选择藏品",true); };
+        manualQueryBtn.onclick = async ()=>{ const id=manualArtIdInput.value.trim(); if(/^\d+$/.test(id)) await loadArtworkAndInit(id); else showNotification("请输入纯数字ID",true); };
+        autoRefreshCheck.onchange = (e)=> toggleAutoRefresh(e.target.checked);
+        refreshIntervalInput.onchange = ()=>{ if(autoEnabled && queryMode === "latest") startAutoRefresh(); };
+        loadMoreBtn.onclick = ()=>{ if(currentArtId) loadMoreTrades(); else showNotification("请先选择藏品", true); };
+        applyTimeBtn.onclick = async ()=>{ await loadCustomTimeTrades(); };
+        
+        const VALID_PASSWORDS = ["QQ群995740657", "QQ群791206969"];
+        function verifyAccess(){ 
+            const pwd = document.getElementById('access-password-input').value.trim(); 
+            if(VALID_PASSWORDS.includes(pwd)){
+                localStorage.setItem('ibox_access_verified', 'true');
+                document.getElementById('access-section').classList.add('hidden');
+                document.getElementById('main-content').classList.remove('hidden');
+                initApp(); 
+            } else { 
+                showNotification("访问密码错误", true); 
+            } 
+        }
+        document.getElementById('access-btn').onclick = verifyAccess;
+        
+        async function initApp(){ 
+            await ensureLogin(); 
+            tradeDatetimeInput.value = "";
+            customDateStr = "";
+            queryMode = "latest";
+            autoEnabled = true;
+            autoRefreshCheck.checked = true;
+            latestFixedDateStr = getCurrentDateTimeStr();
+            startAutoRefresh();
+            loadMoreBtn.disabled = true;
+            loadmoreStatusSpan.innerText = "请先选择藏品";
+        }
+        
+        if(localStorage.getItem('ibox_access_verified') === 'true'){ 
+            document.getElementById('access-section').classList.add('hidden'); 
+            document.getElementById('main-content').classList.remove('hidden'); 
+            initApp(); 
+        }
+    })();
+</script>
+</body>
+</html>
